@@ -1,6 +1,7 @@
 import time
 import heapq
 from collections import defaultdict
+import matplotlib.pyplot as plt
 
 # Essa função calcula ou prepara para calcular quantos pares de rainha se atacam
 def contage_de_pares_atacante(estado):
@@ -38,8 +39,23 @@ def sucessores(estado, n):
     col = len(estado)
     if col >= n:
         return []
+
+    # Linhas e diagonais já ocupadas/atacadas
+    linhas_ocupadas = set(estado)
+    diag1_ocupadas = set()
+    diag2_ocupadas = set()
+    for c, r in enumerate(estado):
+        diag1_ocupadas.add(r - c)
+        diag2_ocupadas.add(r + c)
+
     for linha in range(n):
-        yield estado + (linha, )
+        if linha in linhas_ocupadas:
+            continue
+        if (linha - col) in diag1_ocupadas:
+            continue
+        if (linha + col) in diag2_ocupadas:
+            continue
+        yield estado + (linha,)
 
 def A_estrela(n , expansao_maxima = None):
     iniciar_tempo = time.perf_counter()
@@ -78,6 +94,9 @@ def A_estrela(n , expansao_maxima = None):
                 h_suce = contage_de_pares_atacante(suce)
                 f_suce = g_suce + h_suce
                 heapq.heappush(pilha_aberta, (f_suce, g_suce, suce))
+    passar= time.perf_counter() - iniciar_tempo
+    return None, expansoes, passar
+
 def busca_gulosa(n, expansao_maxima=None):
     
     iniciar_tempo = time.perf_counter()
@@ -125,7 +144,7 @@ def mostrar_tabuleiro(solucao):
                 linha.append(" Q ")
             else:
                 linha.append("[ ]")
-        print("".join(linha))
+        print(" ".join(linha))
             
 def executar_experimentos(ns=(8,80,800)):
     resultado = []
@@ -134,7 +153,7 @@ def executar_experimentos(ns=(8,80,800)):
         print(f"\n===== n = {n} =====")
         
         # Pode ser necessário limitar expansões para n grandes
-        max_exp = None
+        max_exp = 5000
         
         print("A*: ")
         sol_a, exp_a, t_a = A_estrela(n, expansao_maxima=max_exp)
@@ -160,6 +179,47 @@ def executar_experimentos(ns=(8,80,800)):
     return resultado
 
 
+def gerar_graficos(resultados):
+    # resultados: lista de tuplas (algoritmo, n, achou, expansoes, tempo)
+    ns = sorted(set(r[1] for r in resultados))
+
+    expansoes_a = []
+    tempos_a = []
+    expansoes_g = []
+    tempos_g = []
+
+    for n in ns:
+        for alg, n_val, achou, exp, t in resultados:
+            if n_val == n and alg == "A*":
+                expansoes_a.append(exp)
+                tempos_a.append(t)
+            if n_val == n and alg == "Gulosa":
+                expansoes_g.append(exp)
+                tempos_g.append(t)
+
+    # Gráfico de expansões
+    plt.figure()
+    plt.plot(ns, expansoes_a, marker='o', label='A* - expansões')
+    plt.plot(ns, expansoes_g, marker='o', label='Gulosa - expansões')
+    plt.xlabel('n (número de rainhas)')
+    plt.ylabel('Número de expansões')
+    plt.title('Expansões x n para A* e Busca Gulosa')
+    plt.legend()
+    plt.grid(True)
+    plt.savefig('expansoes_vs_n.png')
+
+    # Gráfico de tempos
+    plt.figure()
+    plt.plot(ns, tempos_a, marker='o', label='A* - tempo (s)')
+    plt.plot(ns, tempos_g, marker='o', label='Gulosa - tempo (s)')
+    plt.xlabel('n (número de rainhas)')
+    plt.ylabel('Tempo (s)')
+    plt.title('Tempo x n para A* e Busca Gulosa')
+    plt.legend()
+    plt.grid(True)
+    plt.savefig('tempo_vs_n.png')
+
+
 if __name__ == "__main__":
     # Entrada pelo usuário
     try:
@@ -183,3 +243,7 @@ if __name__ == "__main__":
     if n <= 20 and sol_g is not None:
         print("\nTabuleiro solução Gulosa:")
         mostrar_tabuleiro(sol_g)
+    print("\n\n==== Executando experimentos para 8, 80, 800 rainhas ====")
+    resultados = executar_experimentos((8, 80, 800))
+    gerar_graficos(resultados)
+    print("Gráficos gerados: 'expansoes_vs_n.png' e 'tempo_vs_n.png'")
